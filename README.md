@@ -17,6 +17,7 @@ Built for **PromptWars · GDG IIT Patna × Hack2Skill** (1-day solo hackathon). 
   <img src="docs/screenshots/05-balances.jpg" width="200" alt="Live balances with budget bar" />
   <img src="docs/screenshots/06-summary-charts.jpg" width="200" alt="Summary charts: paid vs share and category donut" />
   <img src="docs/screenshots/07-settlement.jpg" width="200" alt="Day-wise spending chart and minimised settlement plan" />
+  <img src="docs/screenshots/08-simulator.png" width="200" alt="What-if simulator comparing Economy and Premium scenarios" />
 </p>
 
 ---
@@ -96,6 +97,9 @@ All of these work on the deployed site:
 12. **Share the summary** to WhatsApp or any app, **export all expenses to CSV** (safe against spreadsheet formula injection) and **print / save as PDF**.
 13. **Close and reopen** a trip; closed trips are read-only.
 14. **Multi-currency trips** (INR, USD, EUR, GBP, AED, SGD, THB, AUD) shown in the right format.
+15. **Trip Simulator (what-if scenarios)**: explore hypothetical expenses, per-person costs, real-expense replacements or skips, and budget overrides without ever modifying real trip data or balances.
+
+    Use **Quick** to test a single what-if expense with instant budget and per-person share feedback, **Builder** to assemble multi-item scenarios stored locally in the browser with daily stacked and category comparison charts plus projected settlements, and **Compare** to evaluate up to three saved scenarios side by side against the current trip baseline—automatically flagging the cheapest option, over-budget scenarios, and any changes made to the underlying real trip.
 
 ---
 

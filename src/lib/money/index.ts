@@ -7,3 +7,4 @@ export * from "./settle";
 export * from "./analytics";
 export * from "./build-shares";
 export * from "./report";
+export * from "./simulate";
