@@ -16,8 +16,10 @@ Hackathon project. Full problem statement: `SPEC.md` (source of truth). Deadline
 - Equal splits use largest-remainder rounding so shares sum exactly to the total.
 - Split membership is decided when an expense is saved (stored in `expense_shares`); balances are always derived from stored shares.
 - Late joiner / early leaver: a member is eligible for an expense by default only if `joined_at <= expense_date` and (`left_at` is null or `left_at >= expense_date`). Admin can override.
-- Stops are ordered by a fractional `position` (numeric). Inserting between a and b uses `(a+b)/2`; never renumber everything.
-- Concurrent edits: rows carry a `version` int; updates use `where version = $expected` and surface a conflict instead of overwriting.
+- Stops are ordered by a fractional `position` (double precision). Use `src/lib/route/position.ts` (`positionBetween`, `positionForMove`); never renumber everything. A unique-violation (23505) on insert means someone used the same spot: recompute and retry.
+- Concurrent edits: rows carry a `version` int that a DB trigger bumps; updates use `.eq('version', v)` and treat 0 rows as a conflict. `save_expense` raises SQLSTATE 40001 on conflict.
+- Database: single migration `supabase/migrations/20261207000000_init.sql` (paste into Supabase SQL editor). Row types in `src/lib/db/types.ts` (keep in sync by hand). Expenses are written ONLY via the `save_expense` RPC (validates shares, enforces late-joiner rule for non-admins). Trips via `create_trip`, joining via `get_trip_preview` + `join_trip` (optional `p_joined_at` to backdate, never later than now).
+- `supabase/tests/schema.test.ts` runs the migration in PGlite with RLS as different users. Add a test there for any SQL change.
 - Secrets only in `.env.local` (gitignored). Every new env var goes in `.env.example`.
 - External APIs (maps, Gemini) must fail gracefully; core app works without them.
 - Mobile first. Every data view needs loading, empty and error states.
