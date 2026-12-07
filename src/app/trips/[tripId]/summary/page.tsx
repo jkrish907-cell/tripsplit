@@ -1,7 +1,8 @@
-"use client";
-
 import { SummaryView } from "./summary-view";
 
-export default function SummaryPage() {
+// Loads live data in the browser (Supabase Realtime), so it isn't "instant" by design.
+export const instant = false;
+
+export default function Page() {
   return <SummaryView />;
 }

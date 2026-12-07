@@ -1,7 +1,8 @@
-"use client";
-
 import { BalancesView } from "./balances-view";
 
-export default function BalancesPage() {
+// Loads live data in the browser (Supabase Realtime), so it isn't "instant" by design.
+export const instant = false;
+
+export default function Page() {
   return <BalancesView />;
 }

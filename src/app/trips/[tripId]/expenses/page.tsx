@@ -1,7 +1,8 @@
-"use client";
-
 import { ExpensesView } from "./expenses-view";
 
-export default function ExpensesPage() {
+// Loads live data in the browser (Supabase Realtime), so it isn't "instant" by design.
+export const instant = false;
+
+export default function Page() {
   return <ExpensesView />;
 }
