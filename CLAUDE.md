@@ -46,4 +46,4 @@ Hackathon project. Full problem statement: `SPEC.md` (source of truth). Deadline
 - Travel mode change saved and shown for that leg
 
 ## Declared open-source libraries / boilerplate
-create-next-app, Next.js, React, Tailwind CSS, tw-animate-css, shadcn/ui (Base UI, cn, class-variance-authority), lucide-react, Supabase JS + @supabase/ssr, Recharts, Sonner, next-themes, Vitest, PGlite. Keep this list and the README's list in sync when adding libraries.
+create-next-app, Next.js, React, Tailwind CSS, tw-animate-css, shadcn/ui (Base UI, cn, class-variance-authority), lucide-react, Supabase JS + @supabase/ssr, Recharts, Leaflet, react-leaflet, Sonner, next-themes, Vitest, PGlite. Keep this list and the README's list in sync when adding libraries.

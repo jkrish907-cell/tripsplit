@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { formatDuration, isoToWallTime, wallTimeToIso } from "@/lib/dates";
 import type { Stop } from "@/lib/db/types";
 import { friendlyError } from "@/lib/errors";
+import { isValidCoordinates } from "@/lib/route/geocode";
 import type { StopInput } from "@/lib/route/use-stops";
 
 /** Add or edit a stop: name, planned arrival/departure, length of stay, notes. */
@@ -40,6 +41,8 @@ export function StopDialog({
     stop?.stay_minutes && !(stop.arrive_at && stop.depart_at) ? String(+(stop.stay_minutes / 60).toFixed(1)) : "",
   );
   const [notes, setNotes] = useState(stop?.notes ?? "");
+  const [latInput, setLatInput] = useState(stop?.lat != null ? String(stop.lat) : "");
+  const [lngInput, setLngInput] = useState(stop?.lng != null ? String(stop.lng) : "");
   const [busy, setBusy] = useState<null | "save" | "delete">(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -52,6 +55,33 @@ export function StopDialog({
     if (timesInvalid) return toast.error("Departure can't be before arrival.");
     const hours = stayHours ? Number(stayHours) : null;
     if (hours !== null && (!Number.isFinite(hours) || hours < 0)) return toast.error("Stay must be a number of hours.");
+
+    const rawLat = latInput.trim();
+    const rawLng = lngInput.trim();
+    const coordsTouched =
+      rawLat !== (stop?.lat != null ? String(stop.lat) : "") ||
+      rawLng !== (stop?.lng != null ? String(stop.lng) : "");
+    const renamed = !!stop && name.trim() !== stop.name;
+
+    let coordPatch: { lat?: number | null; lng?: number | null } = {};
+    if (rawLat !== "" || rawLng !== "") {
+      if (rawLat === "" || rawLng === "") {
+        return toast.error("Enter both latitude and longitude, or leave both blank.");
+      }
+      const latNum = Number(rawLat);
+      const lngNum = Number(rawLng);
+      if (!isValidCoordinates(latNum, lngNum)) {
+        return toast.error("Coordinates must be valid (−90..90 lat, −180..180 lng).");
+      }
+      if (coordsTouched || mode === "new" || !renamed) {
+        coordPatch = { lat: latNum, lng: lngNum };
+      } else {
+        coordPatch = { lat: null, lng: null };
+      }
+    } else if (coordsTouched || renamed) {
+      coordPatch = { lat: null, lng: null };
+    }
+
     setBusy("save");
     try {
       await onSave({
@@ -60,6 +90,7 @@ export function StopDialog({
         depart_at: depart ? wallTimeToIso(depart, timeZone) : null,
         stay_minutes: computedStay ?? (hours !== null ? Math.round(hours * 60) : null),
         notes: notes.trim() || null,
+        ...coordPatch,
       });
       onClose();
     } catch (err) {
@@ -119,6 +150,46 @@ export function StopDialog({
               className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
             />
           </Field>
+
+          <details className="rounded-lg border px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-medium text-muted-foreground">
+              Map coordinates (optional)
+            </summary>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <Field label="Latitude" htmlFor="stop-lat">
+                <Input
+                  id="stop-lat"
+                  inputMode="decimal"
+                  className="h-9 tabular-nums"
+                  value={latInput}
+                  onChange={(e) => setLatInput(e.target.value)}
+                  placeholder="26.9124"
+                />
+              </Field>
+              <Field label="Longitude" htmlFor="stop-lng">
+                <Input
+                  id="stop-lng"
+                  inputMode="decimal"
+                  className="h-9 tabular-nums"
+                  value={lngInput}
+                  onChange={(e) => setLngInput(e.target.value)}
+                  placeholder="75.7873"
+                />
+              </Field>
+            </div>
+            {(latInput || lngInput) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLatInput("");
+                  setLngInput("");
+                }}
+                className="mt-2 text-xs font-medium text-primary hover:underline"
+              >
+                Clear coordinates (re-locate automatically)
+              </button>
+            )}
+          </details>
 
           <DialogFooter className="sm:justify-between">
             {mode === "edit" &&

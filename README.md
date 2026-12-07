@@ -18,6 +18,7 @@ Built for **PromptWars · GDG IIT Patna × Hack2Skill** (1-day solo hackathon). 
   <img src="docs/screenshots/06-summary-charts.jpg" width="200" alt="Summary charts: paid vs share and category donut" />
   <img src="docs/screenshots/07-settlement.jpg" width="200" alt="Day-wise spending chart and minimised settlement plan" />
   <img src="docs/screenshots/08-simulator.png" width="200" alt="What-if simulator comparing Economy and Premium scenarios" />
+  <img src="docs/screenshots/09-route-map.png" width="200" alt="Interactive expense-aware trip route map on the Route tab" />
 </p>
 
 ---
@@ -100,6 +101,9 @@ All of these work on the deployed site:
 15. **Trip Simulator (what-if scenarios)**: explore hypothetical expenses, per-person costs, real-expense replacements or skips, and budget overrides without ever modifying real trip data or balances.
 
     Use **Quick** to test a single what-if expense with instant budget and per-person share feedback, **Builder** to assemble multi-item scenarios stored locally in the browser with daily stacked and category comparison charts plus projected settlements, and **Compare** to evaluate up to three saved scenarios side by side against the current trip baseline—automatically flagging the cheapest option, over-budget scenarios, and any changes made to the underlying real trip.
+16. **Interactive expense-aware Route Map**: collapsible OpenStreetMap + Leaflet map at the top of the **Route** tab showing numbered destination markers (`1`, `2`, `3`… with distinct start/end styling), straight-line journey legs styled by travel mode (car/cab, bus, train, flight, bike, walk), Haversine straight-line distance & route stats, destination expenditure chips, and rich interactive popups with per-category spend, travellers, notes, and one-tap **View Stop** scroll-to-card linking.
+
+    Stops without coordinates are located sequentially on the client (respecting Nominatim's max 1 req/sec rate limit, deduplicating identical queries, caching normalized results in `localStorage`, and never sending notes, traveller identities, or financial data). Resolved coordinates are persisted conditionally to Supabase (`stops.lat`, `stops.lng` only when open, unrenamed, and still unset), invalidated automatically on stop rename, and never written on closed trips. No paid Maps API key or extra database migration is required (`stops.lat`/`stops.lng` already exist in `20261207000000_init.sql`). Optionally set `NEXT_PUBLIC_GEOCODER_URL` (see [`.env.example`](.env.example)) to use a custom Nominatim-compatible endpoint.
 
 ---
 
@@ -197,6 +201,7 @@ npm run build    # production build
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Supabase `anon` public key (safe in the browser; Row Level Security protects the data) |
+| `NEXT_PUBLIC_GEOCODER_URL` | no | Optional Nominatim-compatible geocoding endpoint (defaults to `https://nominatim.openstreetmap.org/search`) |
 
 See [`.env.example`](.env.example). `.env.local` is git-ignored, and no secrets are committed.
 
@@ -272,6 +277,7 @@ Declared as required by the rules:
 - [lucide-react](https://lucide.dev) icons
 - [Supabase JS](https://github.com/supabase/supabase-js) and `@supabase/ssr`
 - [Recharts](https://recharts.org)
+- [Leaflet](https://leafletjs.com) and [React Leaflet](https://react-leaflet.js.org) (interactive OpenStreetMap route map)
 - [Sonner](https://sonner.emilkowal.ski) toasts and [next-themes](https://github.com/pacocoursey/next-themes)
 - [Vitest](https://vitest.dev) and [PGlite](https://pglite.dev)
 
@@ -281,3 +287,4 @@ Developed with the help of [Claude Code](https://claude.com/claude-code) as an A
 - Guest identities live in the browser. Opening the invite link on a new device joins as a new person, unless you claim an admin-added spot.
 - Only currencies with 2 decimal places are supported, because amounts are stored in hundredths.
 - Stops are reordered with ↑/↓ buttons (accessible and reliable on phones) rather than drag-and-drop.
+- Route map polylines show approximate straight-line sequence (Haversine distance) rather than turn-by-turn road, rail, or flight navigation; if public Nominatim is rate-limited or cannot locate a remote stop, travellers can retry or enter manual coordinates in the stop dialog.

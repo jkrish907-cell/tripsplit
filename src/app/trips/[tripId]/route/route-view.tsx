@@ -1,28 +1,35 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronRight, Clock, ExternalLink, Flag, MapPin, Plus, StickyNote, ArrowDownUp } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, Clock, ExternalLink, Flag, LocateFixed, MapPin, Plus, StickyNote, ArrowDownUp } from "lucide-react";
 import { toast } from "sonner";
 import { ErrorMessage, ListSkeleton } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatDuration } from "@/lib/dates";
 import type { Stop } from "@/lib/db/types";
 import { friendlyError } from "@/lib/errors";
+import { useExpenses } from "@/lib/expenses/use-expenses";
 import { directionsUrl, MODE_ICONS, TRAVEL_MODE_LABELS } from "@/lib/route/modes";
 import { useStops } from "@/lib/route/use-stops";
 import { useTrip } from "@/lib/trip-context";
 import { cn } from "@/lib/utils";
 import { ModeDialog } from "./mode-dialog";
+import { RouteMapCard } from "./route-map";
 import { StopDialog } from "./stop-dialog";
 
 type Editing = { kind: "new"; index: number } | { kind: "edit"; stop: Stop } | { kind: "mode"; from: Stop; to: Stop } | null;
 
 export function RouteView() {
-  const { trip, isClosed } = useTrip();
+  const { trip, members, isClosed } = useTrip();
   const route = useStops(trip.id);
+  const expensesData = useExpenses(trip.id);
   const [editing, setEditing] = useState<Editing>(null);
   const [reordering, setReordering] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
+  const [focusedStopId, setFocusedStopId] = useState<string | null>(null);
+  const [focusedSeq, setFocusedSeq] = useState(0);
+  const [highlightedStopId, setHighlightedStopId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (route.error && !route.stops) return <ErrorMessage message={route.error} onRetry={route.refresh} />;
   if (!route.stops) return <ListSkeleton rows={5} />;
@@ -31,6 +38,24 @@ export function RouteView() {
   const canEdit = !isClosed;
   const legs = Math.max(stops.length - 1, 0);
   const missingModes = stops.slice(0, -1).filter((s) => !s.travel_mode).length;
+
+  function focusOnMap(stopId: string, scrollIntoView = false) {
+    setFocusedStopId(stopId);
+    setFocusedSeq((n) => n + 1);
+    if (scrollIntoView) {
+      document.getElementById("trip-route-map")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function viewStopCard(stopId: string) {
+    setHighlightedStopId(stopId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightedStopId(null), 2200);
+    const el = document.getElementById(`stop-card-${stopId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
 
   async function move(index: number, to: number) {
     setMoving(stops[index].id);
@@ -44,6 +69,25 @@ export function RouteView() {
 
   return (
     <div>
+      <RouteMapCard
+        stops={stops}
+        expenses={expensesData.expenses ?? []}
+        members={members}
+        currency={trip.base_currency}
+        timeZone={trip.time_zone}
+        isClosed={isClosed}
+        focusedStopId={focusedStopId}
+        focusedSeq={focusedSeq}
+        onFocusStop={focusOnMap}
+        onViewStop={viewStopCard}
+        onClearFocus={() => {
+          setFocusedStopId(null);
+          setFocusedSeq(0);
+        }}
+        onEditStop={canEdit ? (stop) => setEditing({ kind: "edit", stop }) : undefined}
+        onCoordsPersisted={route.refresh}
+      />
+
       <div className="mb-4 flex items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Route</h1>
@@ -65,7 +109,7 @@ export function RouteView() {
           const isLast = i === stops.length - 1;
           const next = stops[i + 1];
           return (
-            <li key={stop.id}>
+            <li key={stop.id} id={`stop-card-${stop.id}`}>
               <StopCard
                 stop={stop}
                 index={i}
@@ -74,7 +118,16 @@ export function RouteView() {
                 timeZone={trip.time_zone}
                 reordering={reordering}
                 busy={moving === stop.id}
-                onOpen={canEdit && !reordering ? () => setEditing({ kind: "edit", stop }) : undefined}
+                highlighted={highlightedStopId === stop.id}
+                onFocusMap={() => focusOnMap(stop.id, true)}
+                onOpen={
+                  canEdit && !reordering
+                    ? () => {
+                        focusOnMap(stop.id);
+                        setEditing({ kind: "edit", stop });
+                      }
+                    : undefined
+                }
                 onUp={() => move(i, i - 1)}
                 onDown={() => move(i, i + 1)}
               />
@@ -153,6 +206,8 @@ function StopCard({
   timeZone,
   reordering,
   busy,
+  highlighted,
+  onFocusMap,
   onOpen,
   onUp,
   onDown,
@@ -164,6 +219,8 @@ function StopCard({
   timeZone: string;
   reordering: boolean;
   busy: boolean;
+  highlighted?: boolean;
+  onFocusMap: () => void;
   onOpen?: () => void;
   onUp: () => void;
   onDown: () => void;
@@ -223,15 +280,43 @@ function StopCard({
   }
 
   return (
-    <button
-      type="button"
-      disabled={!onOpen}
-      onClick={onOpen}
-      className="flex w-full items-start gap-3 rounded-xl border bg-card p-3 text-left transition-colors enabled:hover:bg-muted/50 disabled:cursor-default"
+    <div
+      className={cn(
+        "flex w-full items-start gap-2 rounded-xl border bg-card p-3 transition-all",
+        highlighted && "border-primary bg-accent/30 ring-2 ring-primary/30",
+      )}
     >
-      {body}
-      {onOpen && <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground" />}
-    </button>
+      <button
+        type="button"
+        disabled={!onOpen}
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors enabled:hover:opacity-90 disabled:cursor-default"
+      >
+        {body}
+      </button>
+      <div className="mt-1 flex shrink-0 items-center gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Show ${stop.name} on map`}
+          title="Focus on map"
+          onClick={onFocusMap}
+        >
+          <LocateFixed className="size-3.5 text-muted-foreground" />
+        </Button>
+        {onOpen && (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Edit ${stop.name}`}
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

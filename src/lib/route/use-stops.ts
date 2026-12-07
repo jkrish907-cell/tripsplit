@@ -62,8 +62,13 @@ export function useStops(tripId: string) {
 
   const update = useCallback(
     async (stop: Stop, patch: StopInput) => {
+      const renamed = patch.name !== undefined && patch.name.trim() !== stop.name;
+      const finalPatch: StopInput =
+        renamed && patch.lat === undefined && patch.lng === undefined
+          ? { ...patch, lat: null, lng: null }
+          : patch;
       try {
-        await updateVersioned("stops", stop.id, stop.version, patch);
+        await updateVersioned("stops", stop.id, stop.version, finalPatch);
       } finally {
         await refresh();
       }

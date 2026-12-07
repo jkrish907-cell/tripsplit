@@ -85,19 +85,19 @@ export async function createDemoTrip(): Promise<string> {
     const { data: base } = await supabase.from("stops").select("*").eq("trip_id", tripId).order("position");
     const [delhi, udaipur] = base as Stop[];
     const { error: sErr } = await supabase.from("stops").insert([
-      { trip_id: tripId, name: "Jaipur", position: 1250, arrive_at: at(1, "11:30"), depart_at: at(3, "09:00"), notes: "Hotel near Hawa Mahal. Amber Fort on Day 2." },
-      { trip_id: tripId, name: "Pushkar", position: 1750, arrive_at: at(3, "16:00"), depart_at: at(5, "08:00"), notes: "Sunset at Savitri temple, lake ghats" },
+      { trip_id: tripId, name: "Jaipur", position: 1250, lat: 26.9124, lng: 75.7873, arrive_at: at(1, "11:30"), depart_at: at(3, "09:00"), notes: "Hotel near Hawa Mahal. Amber Fort on Day 2." },
+      { trip_id: tripId, name: "Pushkar", position: 1750, lat: 26.4897, lng: 74.5511, arrive_at: at(3, "16:00"), depart_at: at(5, "08:00"), notes: "Sunset at Savitri temple, lake ghats" },
     ]);
     if (sErr) throw sErr;
     const { error: aErr } = await supabase
       .from("stops")
-      .insert({ trip_id: tripId, name: "Ajmer", position: 1500, arrive_at: at(3, "11:00"), depart_at: at(3, "14:30"), notes: "Added on Day 3: quick stop for the Dargah" });
+      .insert({ trip_id: tripId, name: "Ajmer", position: 1500, lat: 26.4499, lng: 74.6399, arrive_at: at(3, "11:00"), depart_at: at(3, "14:30"), notes: "Added on Day 3: quick stop for the Dargah" });
     if (aErr) throw aErr;
 
     const { data: all } = await supabase.from("stops").select("*").eq("trip_id", tripId).order("position");
     const byName = Object.fromEntries((all as Stop[]).map((s) => [s.name, s]));
-    const modes: [Stop, TravelMode, string, Record<string, string>][] = [
-      [delhi, "train", "Shatabdi, departs 6:05 am", { depart_at: at(1, "06:05") }],
+    const modes: [Stop, TravelMode, string, Record<string, unknown>][] = [
+      [delhi, "train", "Shatabdi, departs 6:05 am", { depart_at: at(1, "06:05"), lat: 28.6139, lng: 77.209 }],
       [byName.Jaipur, "car", "Pre-booked cab", {}],
       [byName.Ajmer, "car", "Same cab continues", {}],
       [byName.Pushkar, "bus", "RSRTC Volvo, 5 hrs", {}],
@@ -107,7 +107,7 @@ export async function createDemoTrip(): Promise<string> {
         supabase.from("stops").update({ travel_mode: mode, travel_notes: notes, ...extra }).eq("id", stop.id),
       ),
     );
-    await supabase.from("stops").update({ arrive_at: at(5, "13:30") }).eq("id", udaipur.id);
+    await supabase.from("stops").update({ arrive_at: at(5, "13:30"), lat: 24.5854, lng: 73.7125 }).eq("id", udaipur.id);
 
     // Expenses, through the same validated RPC the app uses (admin may include anyone).
     for (const e of EXPENSES) {

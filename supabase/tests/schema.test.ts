@@ -212,6 +212,27 @@ describe("route", () => {
     expect(log.detail).toBe("train");
   });
 
+  it("conditional coordinate updates do not overwrite existing coordinates or renamed stops", async () => {
+    const jaipur = await as("aman", () => one<{ id: string; name: string }>(`select id, name from public.stops where name = 'Jaipur'`));
+    const first = await as("riya", () =>
+      q(`update public.stops set lat = 26.9124, lng = 75.7873 where id = $1 and name = $2 and lat is null returning lat, lng`, [
+        jaipur.id,
+        jaipur.name,
+      ]),
+    );
+    expect(first).toHaveLength(1);
+    // Second concurrent save with lat is null matches 0 rows and preserves Riya's coordinates.
+    const second = await as("karan", () =>
+      q(`update public.stops set lat = 10.0, lng = 10.0 where id = $1 and name = $2 and lat is null returning lat, lng`, [
+        jaipur.id,
+        jaipur.name,
+      ]),
+    );
+    expect(second).toHaveLength(0);
+    const saved = await as("aman", () => one<{ lat: number; lng: number }>(`select lat, lng from public.stops where id = $1`, [jaipur.id]));
+    expect(saved).toMatchObject({ lat: 26.9124, lng: 75.7873 });
+  });
+
   it("a route keeps at least two stops", async () => {
     await as("aman", () => q(`delete from public.stops where name in ('Kishangarh', 'Jaipur', 'Ajmer')`));
     await expect(as("aman", () => q(`delete from public.stops where name = 'Delhi'`))).rejects.toThrow(/at least a start/);
@@ -332,6 +353,10 @@ describe("closing the trip", () => {
     await expect(
       as("riya", () => q(`insert into public.stops (trip_id, name, position) values ($1, 'Mount Abu', 9000)`, [tripId])),
     ).rejects.toThrow();
+    const closedUpdate = await as("aman", () =>
+      q(`update public.stops set lat = 1.0, lng = 1.0 where trip_id = $1 and lat is null returning id`, [tripId]),
+    );
+    expect(closedUpdate).toHaveLength(0);
 
     await as("karan", () =>
       q(`insert into public.settlements (trip_id, from_member, to_member, amount_paise, created_by) values ($1, $2, $3, 290000, $4)`, [

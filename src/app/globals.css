@@ -164,3 +164,24 @@
   --chart-grid: #2c2c2a;
   --chart-axis: #898781;
 }
+
+/* Match Leaflet popups and attribution cleanly to light/dark theme tokens */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+.leaflet-popup-content {
+  margin: 10px 12px !important;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted-foreground);
+}
+.leaflet-control-attribution {
+  background: color-mix(in oklab, var(--background) 85%, transparent) !important;
+  color: var(--muted-foreground) !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: var(--primary) !important;
+}
