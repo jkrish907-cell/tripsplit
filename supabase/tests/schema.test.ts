@@ -160,6 +160,14 @@ describe("trips, joining and roles", () => {
     expect(future?.ok).toBe(true);
   });
 
+  it("members can set their own name and UPI ID, and bad UPI IDs are rejected", async () => {
+    await as("riya", () => q(`select public.update_my_profile($1, 'Riya Sharma', 'riya.s@okhdfc')`, [tripId]));
+    const riya = await as("aman", () => one<{ display_name: string; upi_id: string }>(`select * from public.trip_members where id = $1`, [member.riya]));
+    expect(riya).toMatchObject({ display_name: "Riya Sharma", upi_id: "riya.s@okhdfc" });
+    await expect(as("riya", () => q(`select public.update_my_profile($1, 'Riya', 'not a upi')`, [tripId]))).rejects.toMatchObject({ code: "23514" });
+    await as("riya", () => q(`select public.update_my_profile($1, 'Riya', null)`, [tripId]));
+  });
+
   it("only admins change roles, and the last admin can't step down", async () => {
     const updated = await as("riya", () =>
       q(`update public.trip_members set role = 'admin' where id = $1 returning id`, [member.riya]),

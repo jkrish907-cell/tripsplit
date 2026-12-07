@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MapPinned, Receipt, Scale, Users } from "lucide-react";
+import { MyTrips } from "@/components/my-trips";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,8 @@ export default function Home() {
           Join with a code
         </Link>
       </div>
+
+      <MyTrips />
 
       <ul className="mt-10 grid gap-3">
         {features.map(({ icon: Icon, title, body }) => (

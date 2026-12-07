@@ -1,8 +1,20 @@
+import { Suspense } from "react";
+import { ListSkeleton } from "@/components/states";
+import { CreateTripForm } from "./create-trip-form";
+
+export const metadata = { title: "Create a trip · TripSplit" };
+
+// The form defaults to today's date, which must be computed per visit, not at build time.
 export default function NewTripPage() {
   return (
-    <main className="mx-auto w-full max-w-md px-5 pt-10">
-      <h1 className="text-2xl font-semibold">Create a trip</h1>
-      <p className="mt-2 text-muted-foreground">Coming in Phase 4.</p>
-    </main>
+    <Suspense
+      fallback={
+        <main className="mx-auto w-full max-w-md px-5 pt-20">
+          <ListSkeleton rows={5} />
+        </main>
+      }
+    >
+      <CreateTripForm />
+    </Suspense>
   );
 }
