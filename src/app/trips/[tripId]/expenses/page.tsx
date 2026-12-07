@@ -1,6 +1,7 @@
-import { Receipt } from "lucide-react";
-import { EmptyState } from "@/components/empty-state";
+"use client";
+
+import { ExpensesView } from "./expenses-view";
 
 export default function ExpensesPage() {
-  return <EmptyState icon={Receipt} title="No expenses yet" body="Log the first cost and choose who shares it." />;
+  return <ExpensesView />;
 }

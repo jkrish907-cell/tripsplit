@@ -5,3 +5,4 @@ export * from "./eligibility";
 export * from "./balances";
 export * from "./settle";
 export * from "./analytics";
+export * from "./build-shares";
