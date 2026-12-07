@@ -1,6 +1,7 @@
-import { MapPinned } from "lucide-react";
-import { EmptyState } from "@/components/empty-state";
+"use client";
+
+import { RouteView } from "./route-view";
 
 export default function RoutePage() {
-  return <EmptyState icon={MapPinned} title="No stops yet" body="Add your origin, destination and any stops in between." />;
+  return <RouteView />;
 }

@@ -58,3 +58,67 @@ export function formatDateRange(start: Day, end: Day): string {
   if (sameYear) return `${formatDay(start)} – ${endStr}`;
   return `${longFmt.format(new Date(`${start}T00:00:00Z`))} – ${endStr}`;
 }
+
+// ---------------------------------------------------------------------------
+// Wall-clock times in the trip's time zone (for <input type="datetime-local">)
+// ---------------------------------------------------------------------------
+
+/** Offset of `timeZone` from UTC at instant `ms`, in milliseconds (e.g. +5:30 → 19800000). */
+function zoneOffsetMs(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(ms));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+/** "2026-12-04T09:30" as wall time in `timeZone` → ISO timestamp. */
+export function wallTimeToIso(local: string, timeZone: string): string {
+  const [date, time = "00:00"] = local.split("T");
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = time.split(":").map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  // Two passes handle DST transitions.
+  let ms = guess - zoneOffsetMs(guess, timeZone);
+  ms = guess - zoneOffsetMs(ms, timeZone);
+  return new Date(ms).toISOString();
+}
+
+/** ISO timestamp → "2026-12-04T09:30" wall time in `timeZone` (for datetime-local inputs). */
+export function isoToWallTime(iso: string, timeZone: string): string {
+  const ms = Date.parse(iso);
+  return new Date(ms + zoneOffsetMs(ms, timeZone)).toISOString().slice(0, 16);
+}
+
+/** "Fri 4 Dec, 9:30 am" in the trip's time zone. */
+export function formatDateTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+/** 90 → "1 h 30 m", 1440 → "1 day", 3000 → "2 days 2 h". */
+export function formatDuration(minutes: number): string {
+  if (minutes <= 0) return "0 m";
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  const out: string[] = [];
+  if (days) out.push(`${days} ${days === 1 ? "day" : "days"}`);
+  if (hours) out.push(`${hours} h`);
+  if (mins && !days) out.push(`${mins} m`);
+  return out.join(" ") || "0 m";
+}
