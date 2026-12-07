@@ -1,0 +1,44 @@
+@AGENTS.md
+
+# TripSplit — project guide for Claude
+
+Hackathon project. Full problem statement: `SPEC.md` (source of truth). Deadline 8 Dec 18:00 IST.
+
+## Stack
+- Next.js (App Router, `src/`), TypeScript, Tailwind CSS v4, shadcn/ui, lucide-react icons
+- Supabase: Postgres + Realtime + Anonymous Auth (`@supabase/supabase-js`, `@supabase/ssr`)
+- Recharts for charts, Vitest for tests
+- Deploy on Vercel
+
+## Non-negotiable rules
+- **Money is integer paise** (`bigint` in DB, `number` integer in TS). Never floats for amounts. Format only at display time.
+- **All money logic lives in `src/lib/money/`** as pure, deterministic TS functions with Vitest tests. Never computed by an LLM.
+- Equal splits use largest-remainder rounding so shares sum exactly to the total.
+- Split membership is decided when an expense is saved (stored in `expense_shares`); balances are always derived from stored shares.
+- Late joiner / early leaver: a member is eligible for an expense by default only if `joined_at <= expense_date` and (`left_at` is null or `left_at >= expense_date`). Admin can override.
+- Stops are ordered by a fractional `position` (numeric). Inserting between a and b uses `(a+b)/2`; never renumber everything.
+- Concurrent edits: rows carry a `version` int; updates use `where version = $expected` and surface a conflict instead of overwriting.
+- Secrets only in `.env.local` (gitignored). Every new env var goes in `.env.example`.
+- External APIs (maps, Gemini) must fail gracefully; core app works without them.
+- Mobile first. Every data view needs loading, empty and error states.
+- **Next.js 16 with `cacheComponents: true`**: any server code reading `params`, `cookies()`, `headers()` or uncached data must be inside `<Suspense>`, or `npm run build` fails. Trip tabs are mostly Client Components (Supabase + Realtime), reading the trip id via `useParams()`. Check `node_modules/next/dist/docs/` before using unfamiliar Next APIs (e.g. `proxy.ts` replaces `middleware.ts`).
+- Run `npm test` and `npm run build` before every commit.
+
+## Commands
+- `npm run dev` — dev server
+- `npm run build` — production build (must pass before deploy)
+- `npm test` — Vitest
+
+## Acceptance criteria (SPEC.md §5 — test each on the live site)
+- Mid-trip joiner not charged for earlier expenses unless explicitly included
+- Early leaver not charged after exit
+- Partial splits affect only selected people
+- Payer's own share not owed to themselves
+- Uneven amounts: shares sum exactly to total
+- Circular debts simplified in settlement
+- Simultaneous edits: no data loss
+- Stop inserted in the middle: order correct for everyone
+- Travel mode change saved and shown for that leg
+
+## Declared open-source libraries / boilerplate
+create-next-app, shadcn/ui, Supabase JS, Recharts, Vitest, lucide-react (add any new ones here and in README).
