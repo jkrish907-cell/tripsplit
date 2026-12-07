@@ -141,3 +141,26 @@
   --color-owed: var(--owed);
   --color-owes: var(--owes);
 }
+
+/* Chart palette: validated categorical order (dataviz skill reference palette).
+   Fixed order, never cycled. Slot 1 = blue, 2 = orange, 3 = aqua, 4 = yellow, 5 = magenta, 6 = green. */
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #898781;
+}
+.dark {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #0ca30c;
+  --chart-grid: #2c2c2a;
+  --chart-axis: #898781;
+}

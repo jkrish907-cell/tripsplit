@@ -79,7 +79,7 @@ export function TripSettings() {
   }
 
   return (
-    <section>
+    <section id="settings" className="scroll-mt-20">
       <h2 className="mb-2 font-medium">Trip settings</h2>
       <form onSubmit={save} className="grid gap-4 rounded-xl border bg-card p-4">
         <Field label="Trip name" htmlFor="t-name">
