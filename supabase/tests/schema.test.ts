@@ -2,15 +2,17 @@
  * Runs the real migration in PGlite (Postgres compiled to WASM) and exercises it as
  * different signed-in users, with Row Level Security on, like Supabase does.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const migration = readFileSync(
-  fileURLToPath(new URL("../migrations/20261207000000_init.sql", import.meta.url)),
-  "utf8",
-);
+// All migrations, in order, exactly as they are pasted into Supabase.
+const migrationsDir = fileURLToPath(new URL("../migrations/", import.meta.url));
+const migrations = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(migrationsDir + f, "utf8"));
 
 // Minimal stand-ins for what Supabase provides.
 const supabaseStubs = `
@@ -22,9 +24,11 @@ const supabaseStubs = `
   create role authenticated;
   create publication supabase_realtime;
 `;
+// Like a new Supabase project: roles can use the schemas and call auth.uid(), but get
+// NO table privileges unless a migration grants them. (Granting everything here once
+// hid a real "permission denied" bug.)
 const supabaseGrants = `
   grant usage on schema public, auth to anon, authenticated;
-  grant select, insert, update, delete on all tables in schema public to authenticated;
 `;
 
 const U = {
@@ -89,8 +93,8 @@ const saveExpense = (args: {
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(supabaseStubs);
-  await db.exec(migration);
   await db.exec(supabaseGrants);
+  for (const sql of migrations) await db.exec(sql);
   for (const id of Object.values(U)) await db.query(`insert into auth.users (id) values ($1)`, [id]);
 }, 60_000);
 
@@ -282,6 +286,21 @@ describe("expenses and the late-joiner rule", () => {
     ).rejects.toMatchObject({ code: "40001" });
     const latest = await as("karan", () => one<{ title: string; amount_paise: number }>(`select * from public.expenses where id = $1`, [e.id]));
     expect(latest).toMatchObject({ title: "Chai & samosa", amount_paise: 9000 });
+  });
+
+  it("table privileges are minimal", async () => {
+    // Even members can't bypass save_expense() or write shares/activity directly.
+    await expect(
+      as("riya", () => q(`insert into public.expense_shares (trip_id, expense_id, member_id, share_paise) values ($1, $1, $1, 1)`, [tripId])),
+    ).rejects.toThrow(/permission denied/);
+    await expect(as("riya", () => q(`delete from public.activity`))).rejects.toThrow(/permission denied/);
+    // Signed-out visitors can't read anything.
+    await db.exec(`set role anon`);
+    try {
+      await expect(q(`select * from public.trips`)).rejects.toThrow(/permission denied/);
+    } finally {
+      await db.exec(`reset role`);
+    }
   });
 
   it("outsiders can't read or write expenses", async () => {
