@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MapPinned, Receipt, Scale, Users } from "lucide-react";
+import { DemoButton } from "@/components/demo-button";
 import { MyTrips } from "@/components/my-trips";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,10 @@ export default function Home() {
         >
           Join with a code
         </Link>
+        <DemoButton />
+        <p className="text-center text-xs text-muted-foreground">
+          The demo is your own private copy of a 4-person Rajasthan trip. Explore, edit, close it.
+        </p>
       </div>
 
       <MyTrips />

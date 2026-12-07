@@ -31,7 +31,7 @@ export function BalancesView() {
   const rows = [...summary.perPerson].sort((a, b) => b.net - a.net);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">Balances</h1>
         <div className="w-40">

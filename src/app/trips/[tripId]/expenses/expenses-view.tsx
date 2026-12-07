@@ -47,7 +47,7 @@ export function ExpensesView() {
       </section>
 
       {usedCategories.length > 1 && (
-        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Filter by category">
+        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Filter by category">
           {(["all", ...usedCategories] as const).map((c) => (
             <button
               key={c}
@@ -83,7 +83,7 @@ export function ExpensesView() {
           }
         />
       ) : (
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           {groups.map(([day, list]) => {
             const n = tripDayNumber(day, trip.start_date);
             return (

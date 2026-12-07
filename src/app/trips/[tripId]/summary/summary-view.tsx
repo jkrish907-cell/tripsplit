@@ -90,7 +90,7 @@ export function SummaryView() {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       {!isClosed && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/30">
           <BarChart3 className="mt-0.5 size-4 shrink-0 text-amber-600" />

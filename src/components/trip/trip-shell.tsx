@@ -49,7 +49,7 @@ function TripGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+    <div className="mx-auto flex w-full max-w-md min-w-0 flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
         <div className="flex items-center gap-1 px-2 py-2">
           <Link href="/" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="All trips">
@@ -97,7 +97,7 @@ function TripGate({ children }: { children: ReactNode }) {
           </p>
         )}
       </header>
-      <main className="flex-1 px-4 pt-4 pb-28">{state.status === "loading" ? <ListSkeleton /> : children}</main>
+      <main className="w-full min-w-0 flex-1 px-4 pt-4 pb-28">{state.status === "loading" ? <ListSkeleton /> : children}</main>
       <BottomNav />
     </div>
   );

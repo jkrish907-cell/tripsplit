@@ -246,14 +246,14 @@ function LegRow({ from, to, canEdit, onMode, onInsert }: { from: Stop; to: Stop;
         onClick={onMode}
         aria-label={`Travel from ${from.name} to ${to.name}: ${mode ? TRAVEL_MODE_LABELS[mode] : "not set"}. Change.`}
         className={cn(
-          "flex min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors enabled:hover:bg-muted",
+          "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors enabled:hover:bg-muted",
           mode ? "bg-background" : "border-dashed border-amber-400 text-amber-700 dark:text-amber-300",
         )}
       >
         {Icon ? <Icon className="size-3.5 text-primary" /> : <Plus className="size-3.5" />}
-        <span className="truncate">{mode ? TRAVEL_MODE_LABELS[mode] : "How are you travelling?"}</span>
+        <span>{mode ? TRAVEL_MODE_LABELS[mode] : "How are you travelling?"}</span>
       </button>
-      {from.travel_notes && <span className="min-w-0 truncate text-xs text-muted-foreground">{from.travel_notes}</span>}
+      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={from.travel_notes ?? undefined}>{from.travel_notes}</span>
       <div className="ml-auto flex shrink-0 items-center">
         <a
           href={directionsUrl(from.name, to.name, mode)}
