@@ -216,17 +216,22 @@ src/
     trips/new/                   Create a trip
     join/[code]/                 Invite link: preview, claim a spot, join
     trips/[tripId]/
-      route/                     Multi-stop route, travel modes, reorder
+      route/                     Multi-stop route, interactive OSM map, travel modes, reorder
       expenses/                  Expense list + add/edit sheet
       balances/                  Live balances, budget, settle up
       summary/                   End-of-trip analysis, charts, settlement
+      simulator/                 What-if simulator (Quick, Builder, Compare)
       members/                   Invite, members, roles, trip settings
   lib/
-    money/                       Pure money logic + tests (split, eligibility, balances, settle, analytics, report)
-    route/position.ts            Fractional ordering for stops
+    money/                       Pure money logic + tests (split, eligibility, balances, settle, analytics, report, simulate)
+    route/
+      position.ts                Fractional ordering for stops
+      geocode.ts                 Rate-limited Nominatim geocoder + cache + conditional DB persistence
+      map-utils.ts               Haversine distance, mode styling, stop expense aggregation
+    simulator/scenarios.ts       Browser-local what-if scenario storage & fingerprinting
     dates.ts                     Trip-time-zone date helpers
     realtime.ts                  Live updates (signs in before subscribing so RLS applies)
-    demo.ts                      One-tap demo trip builder
+    demo.ts                      One-tap demo trip builder (with route coordinates)
 supabase/
   migrations/                    SQL to paste into Supabase (in order)
   tests/schema.test.ts           Runs the migrations in PGlite as different users with RLS on
@@ -240,16 +245,16 @@ supabase/
 npm test
 ```
 
-**80 tests** across 10 files:
-- **Money logic:** equal / exact / weighted splits, largest-remainder rounding (thousands of random cases), late joiners and early leavers, balances, settlement (circular debts, at most n − 1 payments, 500 random trips that must settle to zero), the full SPEC §9 scenario, CSV and UPI helpers.
+**112 tests** across 14 files:
+- **Money logic & simulator:** equal / exact / weighted splits, largest-remainder rounding (thousands of random cases), late joiners and early leavers, balances, settlement (circular debts, at most n − 1 payments, 500 random trips that must settle to zero), the full SPEC §9 scenario, CSV/UPI helpers, pure `simulate()` what-if projections, and `localStorage` scenario helpers.
 - **Database (PGlite):** runs the real migrations and acts as Aman, Riya, Karan, Neha and an outsider with Row Level Security on. It checks:
   - creating and joining trips
   - the late-joiner rule enforced in the database
-  - edit conflicts and inserting stops at the same spot at the same moment
-  - closed-trip read-only rules and the last-admin guard
+  - edit conflicts, conditional stop coordinate persistence (`lat is null`), and inserting stops at the same spot at the same moment
+  - closed-trip read-only rules (including stop coordinate updates) and the last-admin guard
   - minimal table privileges, so outsiders see nothing
   - cascade deletes
-- **Dates and route ordering** helpers.
+- **Dates, route ordering, geocoding & map utilities:** date/time-zone helpers, fractional stop positioning, Nominatim response parsing, coordinate validation, 1 req/sec rate limiting, caching, request deduplication, Haversine distances, and stop-expense aggregation.
 
 ---
 
