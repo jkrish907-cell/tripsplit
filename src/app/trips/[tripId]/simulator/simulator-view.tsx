@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { FlaskConical } from "lucide-react";
 import { ErrorMessage, ListSkeleton } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,24 @@ export function SimulatorView() {
   const scenarios = useScenarios(trip.id);
   const [tab, setTab] = useState<SimulatorTab>("quick");
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
+  const tabRefs = useRef<Partial<Record<SimulatorTab, HTMLButtonElement | null>>>({});
+
+  function focusTab(next: SimulatorTab) {
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  }
+
+  function onTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = TABS.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      focusTab(TABS[nextIdx].value);
+    }
+  }
 
   if (money.error && !money.expenses) return <ErrorMessage message={money.error} onRetry={money.refresh} />;
   if (!money.expenses || !money.computed) return <ListSkeleton rows={5} />;
@@ -52,70 +70,88 @@ export function SimulatorView() {
       </div>
 
       <div className="grid grid-cols-3 rounded-lg bg-muted p-0.5 text-xs font-medium" role="tablist" aria-label="Simulator mode">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.value}
-            onClick={() => setTab(t.value)}
-            className={cn(
-              "rounded-md py-2 transition",
-              tab === t.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+        {TABS.map((t, idx) => {
+          const active = tab === t.value;
+          return (
+            <button
+              key={t.value}
+              ref={(el) => {
+                tabRefs.current[t.value] = el;
+              }}
+              id={`sim-tab-${t.value}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`sim-panel-${t.value}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setTab(t.value)}
+              onKeyDown={(e) => onTabKeyDown(e, idx)}
+              className={cn(
+                "rounded-md py-2 transition outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
-      {tab === "quick" && (
-        <QuickSim
-          expenses={money.expenses}
-          payments={payments}
-          scenarios={scenarios.list}
-          onCreateScenario={(input) => {
-            const created = scenarios.create(input);
-            setSelectedScenarioId(created.id);
-            return created;
-          }}
-          onSaveScenario={(scn) => {
-            const saved = scenarios.save(scn);
-            setSelectedScenarioId(saved.id);
-            return saved;
-          }}
-        />
-      )}
+      <div
+        id={`sim-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`sim-tab-${tab}`}
+        tabIndex={0}
+        className="min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+      >
+        {tab === "quick" && (
+          <QuickSim
+            expenses={money.expenses}
+            payments={payments}
+            scenarios={scenarios.list}
+            onCreateScenario={(input) => {
+              const created = scenarios.create(input);
+              setSelectedScenarioId(created.id);
+              return created;
+            }}
+            onSaveScenario={(scn) => {
+              const saved = scenarios.save(scn);
+              setSelectedScenarioId(saved.id);
+              return saved;
+            }}
+          />
+        )}
 
-      {tab === "builder" && (
-        <BuilderSim
-          expenses={money.expenses}
-          payments={payments}
-          scenarios={scenarios.list}
-          selectedId={selectedScenarioId}
-          onSelectId={setSelectedScenarioId}
-          onCreateScenario={scenarios.create}
-          onSaveScenario={scenarios.save}
-          onDuplicateScenario={scenarios.duplicate}
-          onRemoveScenario={scenarios.remove}
-        />
-      )}
+        {tab === "builder" && (
+          <BuilderSim
+            expenses={money.expenses}
+            payments={payments}
+            scenarios={scenarios.list}
+            selectedId={selectedScenarioId}
+            onSelectId={setSelectedScenarioId}
+            onCreateScenario={scenarios.create}
+            onSaveScenario={scenarios.save}
+            onDuplicateScenario={scenarios.duplicate}
+            onRemoveScenario={scenarios.remove}
+          />
+        )}
 
-      {tab === "compare" && (
-        <CompareSim
-          expenses={money.expenses}
-          payments={payments}
-          scenarios={scenarios.list}
-          onOpenScenario={(id) => {
-            setSelectedScenarioId(id);
-            setTab("builder");
-          }}
-          onRenameScenario={scenarios.rename}
-          onDuplicateScenario={scenarios.duplicate}
-          onRemoveScenario={scenarios.remove}
-          onGoToQuick={() => setTab("quick")}
-        />
-      )}
+        {tab === "compare" && (
+          <CompareSim
+            expenses={money.expenses}
+            payments={payments}
+            scenarios={scenarios.list}
+            onOpenScenario={(id) => {
+              setSelectedScenarioId(id);
+              setTab("builder");
+            }}
+            onRenameScenario={scenarios.rename}
+            onDuplicateScenario={scenarios.duplicate}
+            onRemoveScenario={scenarios.remove}
+            onGoToQuick={() => setTab("quick")}
+          />
+        )}
+      </div>
 
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
         <FlaskConical className="size-3.5 shrink-0" />

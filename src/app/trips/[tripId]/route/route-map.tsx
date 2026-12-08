@@ -305,7 +305,7 @@ export function RouteMapCard({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label={enlarged ? "Restore map size" : "Enlarge map"}
+                aria-label={enlarged ? "Restore map panel" : "Fullscreen map"}
                 onClick={() => setEnlarged((v) => !v)}
               >
                 {enlarged ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}

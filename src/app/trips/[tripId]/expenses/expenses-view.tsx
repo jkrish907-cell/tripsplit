@@ -40,6 +40,7 @@ export function ExpensesView() {
 
   return (
     <div>
+      <h1 className="mb-3 text-xl font-semibold tracking-tight">Expenses</h1>
       <section className="mb-4 grid grid-cols-3 divide-x rounded-xl border bg-card py-3 text-center">
         <Stat label="Trip total" value={money(total)} />
         <Stat label="Your share" value={money(myShare)} />
@@ -47,12 +48,12 @@ export function ExpensesView() {
       </section>
 
       {usedCategories.length > 1 && (
-        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Filter by category">
+        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Filter by category">
           {(["all", ...usedCategories] as const).map((c) => (
             <button
               key={c}
-              role="tab"
-              aria-selected={filter === c}
+              type="button"
+              aria-pressed={filter === c}
               onClick={() => setFilter(c)}
               className={cn(
                 "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors",

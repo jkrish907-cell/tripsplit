@@ -286,36 +286,30 @@ function StopCard({
         highlighted && "border-primary bg-accent/30 ring-2 ring-primary/30",
       )}
     >
-      <button
-        type="button"
-        disabled={!onOpen}
-        onClick={onOpen}
-        className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors enabled:hover:opacity-90 disabled:cursor-default"
-      >
-        {body}
-      </button>
-      <div className="mt-1 flex shrink-0 items-center gap-0.5">
-        <Button
+      {onOpen ? (
+        <button
           type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Show ${stop.name} on map`}
-          title="Focus on map"
-          onClick={onFocusMap}
+          onClick={onOpen}
+          aria-label={`Edit stop ${index + 1}: ${stop.name}`}
+          className="flex min-w-0 flex-1 items-start gap-3 text-left transition-colors hover:opacity-90"
         >
-          <LocateFixed className="size-3.5 text-muted-foreground" />
-        </Button>
-        {onOpen && (
-          <button
-            type="button"
-            onClick={onOpen}
-            aria-label={`Edit ${stop.name}`}
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        )}
-      </div>
+          {body}
+          <ChevronRight className="mt-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-start gap-3 text-left">{body}</div>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Show ${stop.name} on map`}
+        title="Focus on map"
+        onClick={onFocusMap}
+        className="mt-0.5 shrink-0"
+      >
+        <LocateFixed className="size-4 text-muted-foreground" />
+      </Button>
     </div>
   );
 }

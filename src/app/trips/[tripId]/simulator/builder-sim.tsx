@@ -547,11 +547,12 @@ function BuilderWorkspace({
                   <li key={e.id} className="flex items-center gap-2.5 py-2">
                     <Checkbox
                       id={`skip-${e.id}`}
+                      aria-labelledby={`skip-label-${e.id}`}
                       checked={skipped || !!replacedBy}
                       disabled={!!replacedBy}
                       onCheckedChange={(v) => toggleSkipReal(e.id, !!v)}
                     />
-                    <label htmlFor={`skip-${e.id}`} className="min-w-0 flex-1 cursor-pointer">
+                    <label id={`skip-label-${e.id}`} htmlFor={`skip-${e.id}`} className="min-w-0 flex-1 cursor-pointer">
                       <span className="block truncate text-xs font-medium">{e.title}</span>
                       <span className="block text-[11px] text-muted-foreground">
                         {formatDay(e.expense_date)} · {CATEGORY_LABELS[e.category]}

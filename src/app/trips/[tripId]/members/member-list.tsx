@@ -168,10 +168,12 @@ function EditMemberDialog({ member, onClose, onSaved }: { member: TripMember; on
           </Field>
 
           <div className="grid gap-2">
-            <Label className="flex items-center gap-2 font-normal">
-              <Checkbox checked={hasLeft} onCheckedChange={(v) => setHasLeft(!!v)} />
-              Left the trip early
-            </Label>
+            <div className="flex items-center gap-2">
+              <Checkbox id="m-has-left" aria-labelledby="m-has-left-label" checked={hasLeft} onCheckedChange={(v) => setHasLeft(!!v)} />
+              <Label id="m-has-left-label" htmlFor="m-has-left" className="cursor-pointer font-normal">
+                Left the trip early
+              </Label>
+            </div>
             {hasLeft && (
               <Field label="Last day on the trip" htmlFor="m-left" hint="Not charged for expenses after this day.">
                 <Input id="m-left" type="date" className={inputLg} value={leftDay} min={joinDay} onChange={(e) => setLeftDay(e.target.value)} />

@@ -17,7 +17,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const { tripId } = useParams<{ tripId: string }>();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav aria-label="Trip navigation" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {tabs.map(({ slug, label, icon: Icon }) => {
           const href = `/trips/${tripId}/${slug}`;

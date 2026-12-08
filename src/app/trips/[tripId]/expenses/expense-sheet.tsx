@@ -322,13 +322,13 @@ export function ExpenseSheet({
               )}
             </section>
 
-            <label className="flex items-start gap-3 rounded-xl border p-3 text-sm">
-              <Checkbox checked={fixed} onCheckedChange={(v) => setFixed(!!v)} className="mt-0.5" />
-              <span>
+            <div className="flex items-start gap-3 rounded-xl border p-3 text-sm">
+              <Checkbox id="exp-fixed" aria-labelledby="exp-fixed-label" checked={fixed} onCheckedChange={(v) => setFixed(!!v)} className="mt-0.5" />
+              <label id="exp-fixed-label" htmlFor="exp-fixed" className="cursor-pointer">
                 <span className="font-medium">Booked in advance</span>
                 <span className="block text-xs text-muted-foreground">Hotel, cab, rental or tickets paid up front. Pick exactly who must pay above.</span>
-              </span>
-            </label>
+              </label>
+            </div>
 
             {stops && stops.length > 0 && (
               <Field label="Where (optional)" htmlFor="exp-stop">

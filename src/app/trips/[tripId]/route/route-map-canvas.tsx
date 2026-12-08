@@ -412,67 +412,66 @@ export function RouteMapCanvas({
         })}
       </MapContainer>
 
-      {/* External map controls overlay so clicks are never swallowed by Leaflet panes */}
-      <div className="pointer-events-auto absolute top-2 right-2 z-[1000] flex flex-col gap-1">
-        <div className="flex flex-col overflow-hidden rounded-lg border bg-background/95 shadow-sm backdrop-blur">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Zoom in"
-            title="Zoom in"
-            onClick={() => mapRef.current?.zoomIn()}
-            className="rounded-none border-b"
-          >
-            <Plus className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Zoom out"
-            title="Zoom out"
-            onClick={() => mapRef.current?.zoomOut()}
-            className="rounded-none"
-          >
-            <Minus className="size-3.5" />
-          </Button>
-        </div>
-        <div className="flex flex-col overflow-hidden rounded-lg border bg-background/95 shadow-sm backdrop-blur">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Fit entire route"
-            title="Fit entire route"
-            onClick={() => fitRoute(false)}
-            className="rounded-none border-b"
-          >
-            <LocateFixed className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Reset map view"
-            title="Reset map view"
-            onClick={() => fitRoute(true)}
-            className="rounded-none border-b"
-          >
-            <RotateCcw className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={enlarged ? "Exit enlarged map" : "Enlarge map"}
-            title={enlarged ? "Exit enlarged map" : "Enlarge map"}
-            onClick={onToggleEnlarge}
-            className="rounded-none"
-          >
-            {enlarged ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-          </Button>
-        </div>
+      {/* External 44×44px map controls overlay so clicks are never swallowed by Leaflet panes */}
+      <div className="pointer-events-auto absolute top-2 left-2 z-[1000] flex overflow-hidden rounded-lg border bg-background/95 shadow-sm backdrop-blur">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Fit entire route"
+          title="Fit entire route"
+          onClick={() => fitRoute(false)}
+          className="size-11 rounded-none border-r"
+        >
+          <LocateFixed className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Reset map view"
+          title="Reset map view"
+          onClick={() => fitRoute(true)}
+          className="size-11 rounded-none border-r"
+        >
+          <RotateCcw className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={enlarged ? "Exit enlarged map" : "Enlarge map"}
+          title={enlarged ? "Exit enlarged map" : "Enlarge map"}
+          onClick={onToggleEnlarge}
+          className="size-11 rounded-none"
+        >
+          {enlarged ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </Button>
+      </div>
+
+      <div className="pointer-events-auto absolute top-2 right-2 z-[1000] flex flex-col overflow-hidden rounded-lg border bg-background/95 shadow-sm backdrop-blur">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Zoom in"
+          title="Zoom in"
+          onClick={() => mapRef.current?.zoomIn()}
+          className="size-11 rounded-none border-b"
+        >
+          <Plus className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Zoom out"
+          title="Zoom out"
+          onClick={() => mapRef.current?.zoomOut()}
+          className="size-11 rounded-none"
+        >
+          <Minus className="size-4" />
+        </Button>
       </div>
 
       {tileErrors >= 3 && (
