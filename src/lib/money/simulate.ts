@@ -1,4 +1,4 @@
-import { CATEGORIES, daysBetween, summarizeTrip, type Category, type ExpenseForSummary } from "./analytics";
+import { CATEGORIES, daysBetween, summarizeTrip, type Category, type ExpenseForSummary, type TripSummary } from "./analytics";
 import { computeBalances, type Balance, type Transfer } from "./balances";
 import { tryBuildShares, type SplitMode } from "./build-shares";
 import { eligibleMemberIds, type Day, type MemberPresence } from "./eligibility";
@@ -44,6 +44,10 @@ export interface SimulateInput {
   tripBudget?: Minor | null;
   range?: { start: Day; end: Day };
   today: Day;
+  /** Optional precomputed baseline summary to avoid repeated settle() DP runs when batching scenarios. */
+  currentSummary?: TripSummary;
+  /** Set false when only totals/budget/category breakdowns are needed without projected settlement transfers. */
+  includeSettlement?: boolean;
 }
 
 export interface SimulatedPerson {
@@ -149,9 +153,20 @@ function resolveItemShares(item: HypoExpense): { total: Minor; shares: Share[]; 
  * Never mutates inputs or touches the database.
  */
 export function simulate(input: SimulateInput): SimulateResult {
-  const { memberIds, actual, payments, items, settings, tripBudget, range, today } = input;
+  const {
+    memberIds,
+    actual,
+    payments,
+    items,
+    settings,
+    tripBudget,
+    range,
+    today,
+    currentSummary: precomputedCurrent,
+    includeSettlement = true,
+  } = input;
 
-  const currentSummary = summarizeTrip(memberIds, actual, payments, range);
+  const currentSummary = precomputedCurrent ?? summarizeTrip(memberIds, actual, payments, range);
 
   const itemErrors: Record<string, string> = {};
   const resolvedItems: SimulatedItemResult[] = [];
@@ -294,8 +309,10 @@ export function simulate(input: SimulateInput): SimulateResult {
     }
   }
 
-  const projectedBalances = computeBalances(memberIds, [...keptReal, ...paidHypoExpenses], payments);
-  const settlement = settle(projectedBalances);
+  const projectedBalances = includeSettlement
+    ? computeBalances(memberIds, [...keptReal, ...paidHypoExpenses], payments)
+    : [];
+  const settlement = includeSettlement ? settle(projectedBalances) : [];
 
   return {
     spent,

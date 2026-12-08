@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { summarizeTrip } from "./analytics";
 import { defaultParticipants, simulate, type ActualExpense, type HypoExpense } from "./simulate";
 import type { Transfer } from "./balances";
 import type { MemberPresence } from "./eligibility";
@@ -400,5 +401,45 @@ describe("simulate", () => {
     ];
     expect(defaultParticipants(presence, "2026-12-02")).toEqual(["aman", "karan"]);
     expect(defaultParticipants(presence, "2026-12-04")).toEqual(["aman", "neha"]);
+  });
+
+  it("produces identical results when reusing precomputed currentSummary", () => {
+    const items: HypoExpense[] = [
+      {
+        id: "h1",
+        title: "Upgrade",
+        category: "stay",
+        day: "2026-12-01",
+        amountMode: "group",
+        amount: 1200000,
+        participants: ["aman", "riya", "karan"],
+        splitMode: "equal",
+        paidBy: "aman",
+        replacesExpenseId: "e1",
+      },
+    ];
+    const currentSummary = summarizeTrip(members, baseActual, [], range);
+    const full = simulate({
+      memberIds: members,
+      actual: baseActual,
+      payments: [],
+      items,
+      settings: {},
+      tripBudget: 1500000,
+      range,
+      today: "2026-12-03",
+    });
+    const reused = simulate({
+      memberIds: members,
+      actual: baseActual,
+      payments: [],
+      items,
+      settings: {},
+      tripBudget: 1500000,
+      range,
+      today: "2026-12-03",
+      currentSummary,
+    });
+    expect(reused).toEqual(full);
   });
 });

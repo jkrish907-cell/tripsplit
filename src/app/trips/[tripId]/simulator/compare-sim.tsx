@@ -25,6 +25,7 @@ import type { ExpenseWithShares } from "@/lib/expenses/use-expenses";
 import {
   formatMoney,
   simulate,
+  summarizeTrip,
   type ActualExpense,
   type SimulateResult,
   type Transfer,
@@ -81,6 +82,12 @@ export function CompareSim({
 
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
 
+  // Summarize actuals once; baseline, scenario list previews, and compared projections reuse it.
+  const baselineSummary = useMemo(
+    () => summarizeTrip(memberIds, actualExpenses, payments, { start: trip.start_date, end: trip.end_date }),
+    [memberIds, actualExpenses, payments, trip.start_date, trip.end_date],
+  );
+
   const baselineSim = useMemo(
     () =>
       simulate({
@@ -92,11 +99,12 @@ export function CompareSim({
         tripBudget: trip.budget_paise,
         range: { start: trip.start_date, end: trip.end_date },
         today,
+        currentSummary: baselineSummary,
       }),
-    [memberIds, actualExpenses, payments, trip.budget_paise, trip.start_date, trip.end_date, today],
+    [memberIds, actualExpenses, payments, trip.budget_paise, trip.start_date, trip.end_date, today, baselineSummary],
   );
 
-  const simsById = useMemo(() => {
+  const overviewById = useMemo(() => {
     const map = new Map<string, SimulateResult>();
     for (const s of scenarios) {
       map.set(
@@ -110,11 +118,13 @@ export function CompareSim({
           tripBudget: trip.budget_paise,
           range: { start: trip.start_date, end: trip.end_date },
           today,
+          currentSummary: baselineSummary,
+          includeSettlement: false,
         }),
       );
     }
     return map;
-  }, [scenarios, memberIds, actualExpenses, payments, trip.budget_paise, trip.start_date, trip.end_date, today]);
+  }, [scenarios, memberIds, actualExpenses, payments, trip.budget_paise, trip.start_date, trip.end_date, today, baselineSummary]);
 
   const activeIds = useMemo(() => {
     if (selectedIds === null) {
@@ -129,19 +139,40 @@ export function CompareSim({
     [activeIds, scenarios],
   );
 
+  const comparedSimsById = useMemo(() => {
+    const map = new Map<string, SimulateResult>();
+    for (const s of comparedScenarios) {
+      map.set(
+        s.id,
+        simulate({
+          memberIds,
+          actual: actualExpenses,
+          payments,
+          items: s.items,
+          settings: s.settings,
+          tripBudget: trip.budget_paise,
+          range: { start: trip.start_date, end: trip.end_date },
+          today,
+          currentSummary: baselineSummary,
+        }),
+      );
+    }
+    return map;
+  }, [comparedScenarios, memberIds, actualExpenses, payments, trip.budget_paise, trip.start_date, trip.end_date, today, baselineSummary]);
+
   const cheapestId = useMemo(() => {
     if (comparedScenarios.length === 0) return null;
     let bestId = comparedScenarios[0].id;
-    let bestTotal = simsById.get(bestId)?.projectedTotal ?? Number.POSITIVE_INFINITY;
+    let bestTotal = comparedSimsById.get(bestId)?.projectedTotal ?? Number.POSITIVE_INFINITY;
     for (const s of comparedScenarios.slice(1)) {
-      const total = simsById.get(s.id)?.projectedTotal ?? Number.POSITIVE_INFINITY;
+      const total = comparedSimsById.get(s.id)?.projectedTotal ?? Number.POSITIVE_INFINITY;
       if (total < bestTotal) {
         bestTotal = total;
         bestId = s.id;
       }
     }
     return bestId;
-  }, [comparedScenarios, simsById]);
+  }, [comparedScenarios, comparedSimsById]);
 
   const chartSeries: CompareCategorySeries[] = useMemo(
     () => [
@@ -149,10 +180,10 @@ export function CompareSim({
       ...comparedScenarios.map((s) => ({
         key: s.id,
         label: s.name,
-        byCategory: simsById.get(s.id)?.byCategory ?? baselineSim.byCategory,
+        byCategory: comparedSimsById.get(s.id)?.byCategory ?? baselineSim.byCategory,
       })),
     ],
-    [baselineSim.byCategory, comparedScenarios, simsById],
+    [baselineSim.byCategory, comparedScenarios, comparedSimsById],
   );
 
   function toggleCompare(id: string, checked: boolean) {
@@ -222,7 +253,7 @@ export function CompareSim({
 
         <ul className="divide-y rounded-xl border">
           {scenarios.map((s) => {
-            const sim = simsById.get(s.id);
+            const sim = overviewById.get(s.id);
             const checked = activeIds.includes(s.id);
             const disabled = !checked && activeIds.length >= MAX_COMPARE;
             const stale = s.baseFingerprint !== currentFingerprint;
@@ -375,7 +406,7 @@ export function CompareSim({
                       <span className="text-[10px] font-normal text-muted-foreground">Baseline</span>
                     </th>
                     {comparedScenarios.map((s) => {
-                      const sim = simsById.get(s.id)!;
+                      const sim = comparedSimsById.get(s.id)!;
                       const isCheapest = cheapestId === s.id;
                       const stale = s.baseFingerprint !== currentFingerprint;
                       return (
@@ -409,7 +440,7 @@ export function CompareSim({
                     <td className="sticky left-0 z-10 border-r border-border/60 bg-card py-2.5 pr-3 font-medium">Projected total</td>
                     <td className="px-2.5 py-2.5 text-right font-semibold tabular-nums">{fmt(baselineSim.projectedTotal)}</td>
                     {comparedScenarios.map((s) => {
-                      const sim = simsById.get(s.id)!;
+                      const sim = comparedSimsById.get(s.id)!;
                       return (
                         <td key={s.id} className="px-2.5 py-2.5 text-right font-semibold tabular-nums">
                           {fmt(sim.projectedTotal)}
@@ -423,7 +454,7 @@ export function CompareSim({
                     <td className="sticky left-0 z-10 border-r border-border/60 bg-card py-2.5 pr-3 font-medium">Extra vs current</td>
                     <td className="px-2.5 py-2.5 text-right text-muted-foreground">–</td>
                     {comparedScenarios.map((s) => {
-                      const sim = simsById.get(s.id)!;
+                      const sim = comparedSimsById.get(s.id)!;
                       return (
                         <td
                           key={s.id}
@@ -443,7 +474,7 @@ export function CompareSim({
                     <td className="sticky left-0 z-10 border-r border-border/60 bg-card py-2.5 pr-3 font-medium">Budget surplus / deficit</td>
                     <BudgetCell sim={baselineSim} fmt={fmt} />
                     {comparedScenarios.map((s) => (
-                      <BudgetCell key={s.id} sim={simsById.get(s.id)!} fmt={fmt} />
+                      <BudgetCell key={s.id} sim={comparedSimsById.get(s.id)!} fmt={fmt} />
                     ))}
                   </tr>
 
@@ -452,7 +483,7 @@ export function CompareSim({
                     <td className="sticky left-0 z-10 border-r border-border/60 bg-card py-2.5 pr-3 font-medium">% budget used</td>
                     <BudgetBarCell sim={baselineSim} />
                     {comparedScenarios.map((s) => (
-                      <BudgetBarCell key={s.id} sim={simsById.get(s.id)!} />
+                      <BudgetBarCell key={s.id} sim={comparedSimsById.get(s.id)!} />
                     ))}
                   </tr>
 
@@ -472,7 +503,7 @@ export function CompareSim({
                           <span className="font-medium">{fmt(baseShare)}</span>
                         </td>
                         {comparedScenarios.map((s) => {
-                          const sim = simsById.get(s.id)!;
+                          const sim = comparedSimsById.get(s.id)!;
                           const p = sim.perPerson.find((x) => x.memberId === m.id);
                           const proj = p?.projectedShare ?? 0;
                           const diff = p?.extra ?? 0;
@@ -501,7 +532,7 @@ export function CompareSim({
                       {baselineSim.settlement.length} {baselineSim.settlement.length === 1 ? "payment" : "payments"}
                     </td>
                     {comparedScenarios.map((s) => {
-                      const sim = simsById.get(s.id)!;
+                      const sim = comparedSimsById.get(s.id)!;
                       return (
                         <td key={s.id} className="px-2.5 py-2.5 text-right tabular-nums">
                           <span className="block">
