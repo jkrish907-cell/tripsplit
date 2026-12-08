@@ -71,7 +71,7 @@ When the admin closes the trip (a live preview is available before that):
 - **Total trip cost**, expense count, average per day, busiest day.
 - **Per-person** paid, share (what they consumed) and net.
 - **Category breakdown** (donut chart + table), **day-wise trend** (bar chart, including days without spending), **paid vs. share** per person (grouped bars).
-- **Settlement plan with the minimum number of payments** (debt simplification), with “Simplified from N debts to M payments”.
+- **Settlement plan with the minimum number of payments**: provably minimal for groups of up to 16 people with a non-zero balance (exact bitmask DP), and at most n − 1 payments beyond that. It shows “Simplified from N debts to M payments”.
 
 ### Experience
 - Mobile-first, consistent design system (teal brand colour, spacing and type scale, owed/owes colours), shadcn/ui components.
@@ -126,11 +126,48 @@ All money logic is **deterministic TypeScript** in [`src/lib/money/`](src/lib/mo
 For each person: **net = paid − consumed** (+ payments sent − payments received). When the payer is also in the split, their own share is in both terms and cancels out, so it is never “owed to themselves”.
 
 ### Settlement (debt simplification)
-`settle()` works only on each person’s **net** balance, so chains and circles (A→B→C→A) collapse automatically: if everyone’s net is 0, no payments are needed.
-1. **Exact matches first**: someone who owes exactly what another person is owed pays them directly.
-2. **Greedy**: the biggest debtor pays the biggest creditor `min(debt, credit)`; each step settles at least one person, so there are **at most n − 1 payments**.
+`settle()` works only on each person’s **net** balance, so chains and circles (A→B→C→A) collapse automatically: if everyone’s net is 0, no payments are needed. Since v1.1 it finds the **provably minimum number of payments** for groups of up to 16 people with a non-zero balance.
 
-Ties are broken by member id, so the plan is the same every time. Tests replay 500 random trips and check that applying the payments brings everyone to exactly zero.
+**Why the old greedy algorithm was replaced.** The first version paired exact matches and then had the biggest debtor pay the biggest creditor. That always settles everyone in at most n − 1 payments, but it is **not always minimal**. Counterexample (amounts in ₹):
+
+| | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|
+| net | −300 | −300 | −200 | −200 | +600 | +400 |
+
+- *Greedy (old):* A→E 300, B→F 300, C→E 200, D→E 100, D→F 100 = **5 payments**
+- *Optimal (new):* A→E 300, B→E 300 · C→F 200, D→F 200 = **4 payments**
+
+**The idea: zero-sum groups.** Any set of people whose balances add up to zero can settle among themselves in (group size − 1) payments, and no fewer, because every payment fully settles at most one person except the last, which settles two. So if the *n* people with a non-zero balance are split into *k* disjoint zero-sum groups:
+
+> **minimum payments = n − (maximum number of disjoint zero-sum groups)**
+
+In the example, {A, B, E} and {C, D, F} are two zero-sum groups, so the minimum is 6 − 2 = 4.
+
+**Bitmask dynamic programming** (for n ≤ 16). Each subset of people is a bitmask:
+
+```
+sums[mask] = sum of the balances in mask
+best[0]    = 0
+best[mask] = max over members i in mask of best[mask without i]  +  (sums[mask] == 0 ? 1 : 0)
+```
+
+`best[mask]` is the largest number of zero-sum prefixes over all orderings of the subset, and for the full set it equals the maximum number of disjoint zero-sum groups. `last[mask]` stores the member added last, which rebuilds an optimal ordering. Cutting that ordering every time the running total returns to zero gives the groups. Each group is then settled with a deterministic two-pointer pass: debtors and creditors are each sorted largest-first, with ties broken by member id.
+
+- **Time:** O(n · 2ⁿ). **Memory:** O(2ⁿ): 65,536 states at n = 16.
+- **Why 16:** at 16 it still takes about 5 ms; each extra person doubles the work, so beyond 16 it could noticeably slow the page on a phone. Real trip groups are almost always smaller.
+- **Exact arithmetic:** the zero-sum check uses BigInt, and subset sums switch to 64-bit integers if the amounts are large enough that ordinary floating-point numbers could round.
+
+**Large-group fallback** (more than 16 people with a non-zero balance): a single sorted two-pointer pass, O(n log n). It always settles everyone exactly, in **at most n − 1 payments**, but it is **not guaranteed to be minimal**.
+
+**Guarantees, for every input:**
+- deterministic output, whatever order the balances arrive in
+- the input is never changed
+- no zero, negative or self-payments
+- it rejects duplicate members, non-integer or unsafe amounts, and balances that don’t sum to zero
+
+Payments already recorded are applied to the balances before settling, so suggestions only cover what is still owed.
+
+This is the well-known **optimal account balancing** problem (e.g. LeetCode 465). The zero-sum-partition technique is established; it isn’t a new invention. The implementation in [`src/lib/money/settle.ts`](src/lib/money/settle.ts) was written for this project from the mathematical description above.
 
 ---
 
@@ -245,8 +282,20 @@ supabase/
 npm test
 ```
 
-**112 tests** across 14 files:
+**133 tests** across 16 files:
 - **Money logic & simulator:** equal / exact / weighted splits, largest-remainder rounding (thousands of random cases), late joiners and early leavers, balances, settlement (circular debts, at most n − 1 payments, 500 random trips that must settle to zero), the full SPEC §9 scenario, CSV/UPI helpers, pure `simulate()` what-if projections, and `localStorage` scenario helpers.
+- **Optimal settlement:**
+  - the greedy counterexample (4 payments, where greedy needed 5) and the zero-sum groups it finds
+  - empty, all-zero, exact-match, circular and uneven-circular balances
+  - one debtor with many creditors, and many debtors with one creditor
+  - several independent groups
+  - validation: duplicate ids, balances that don’t sum to zero, NaN / Infinity / fractions / unsafe integers
+  - amounts near the 2⁵³ limit, input not changed, and the same output for any input order
+  - exactly 16 people, and the fallback at 17, 25, 50 and 100 people
+  - payments already recorded
+  - **500 reproducible random groups** checked against an independent exhaustive (backtracking) solver: optimal in 500/500, with fewer payments than the old greedy in 39
+  - 200 random groups of 9–16 people that must settle to exactly zero
+  - a performance benchmark (4 → 100 people, plus repeated What-if recalculations)
 - **Database (PGlite):** runs the real migrations and acts as Aman, Riya, Karan, Neha and an outsider with Row Level Security on. It checks:
   - creating and joining trips
   - the late-joiner rule enforced in the database
@@ -286,10 +335,11 @@ Declared as required by the rules:
 - [Sonner](https://sonner.emilkowal.ski) toasts and [next-themes](https://github.com/pacocoursey/next-themes)
 - [Vitest](https://vitest.dev) and [PGlite](https://pglite.dev)
 
-Developed with the help of [Claude Code](https://claude.com/claude-code) as an AI coding assistant. All application logic is deterministic code in this repository.
+**AI assistance (disclosed):** this project was built with AI coding assistants: [Claude Code](https://claude.com/claude-code) (Anthropic) and Google Antigravity. ChatGPT (OpenAI) was also used for planning and writing prompts. Every feature was reviewed and tested, and all money logic is deterministic code in this repository; no AI runs in the app. AI-assisted code can resemble existing public code, so originality can’t be fully guaranteed. Established techniques are credited where used (for example, optimal account balancing above).
 
 ### Known limitations
 - Guest identities live in the browser. Opening the invite link on a new device joins as a new person, unless you claim an admin-added spot.
 - Only currencies with 2 decimal places are supported, because amounts are stored in hundredths.
+- Settlement is provably minimal for up to 16 people with a non-zero balance; larger groups use a fast fallback that is correct but not always minimal.
 - Stops are reordered with ↑/↓ buttons (accessible and reliable on phones) rather than drag-and-drop.
 - Route map polylines show approximate straight-line sequence (Haversine distance) rather than turn-by-turn road, rail, or flight navigation; if public Nominatim is rate-limited or cannot locate a remote stop, travellers can retry or enter manual coordinates in the stop dialog.
