@@ -28,9 +28,12 @@ describe("pairwiseDebts", () => {
 });
 
 describe("toCsv", () => {
-  it("quotes commas/quotes/newlines and defuses formulas", () => {
+  it("quotes commas/quotes/newlines and defuses OWASP formula payloads", () => {
     expect(toCsv([["Title", "Amount"], ['Dinner, "fancy"', 2400], ["=HYPERLINK()", -5]])).toBe(
       'Title,Amount\r\n"Dinner, ""fancy""",2400\r\n\'=HYPERLINK(),-5',
+    );
+    expect(toCsv([["\t=CMD()", " =1+1", "\r@SUM(1,2)", "-5+CMD()", "-42.50", "Line1\nLine2"]])).toBe(
+      "'\t=CMD(),' =1+1,\"'\r@SUM(1,2)\",'-5+CMD(),-42.50,\"Line1\nLine2\"",
     );
   });
 });

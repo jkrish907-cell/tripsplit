@@ -15,6 +15,13 @@ describe("toMinor", () => {
     expect(toMinor("1.234")).toBeNull();
     expect(toMinor("-5")).toBeNull();
   });
+
+  it("enforces Number.MAX_SAFE_INTEGER boundary exactly", () => {
+    // 9007199254740991 === Number.MAX_SAFE_INTEGER
+    expect(toMinor("90071992547409.91")).toBe(Number.MAX_SAFE_INTEGER);
+    expect(toMinor("90071992547409.92")).toBeNull();
+    expect(toMinor("999999999999999")).toBeNull();
+  });
 });
 
 describe("formatMoney", () => {
