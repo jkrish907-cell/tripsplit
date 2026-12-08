@@ -1,38 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ChevronRight, Lock } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ChevronRight, Lock, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { currentUser } from "@/lib/auth";
 import { formatDateRange } from "@/lib/dates";
 import type { Trip } from "@/lib/db/types";
+import { friendlyError } from "@/lib/errors";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 
 type TripRow = Pick<Trip, "id" | "name" | "origin" | "destination" | "start_date" | "end_date" | "status">;
 
+type LoadState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; trips: TripRow[] };
+
 /** Trips this browser has joined. Doesn't create a guest session just to look. */
 export function MyTrips() {
-  const [trips, setTrips] = useState<TripRow[] | null>(null);
+  const [state, setState] = useState<LoadState>(() =>
+    isSupabaseConfigured ? { status: "loading" } : { status: "idle" },
+  );
+
+  const load = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setState({ status: "idle" });
+      return;
+    }
+    setState({ status: "loading" });
+    try {
+      const user = await currentUser();
+      if (!user) {
+        setState({ status: "ready", trips: [] });
+        return;
+      }
+      const { data, error } = await getSupabase()
+        .from("trips")
+        .select("id,name,origin,destination,start_date,end_date,status")
+        .order("start_date", { ascending: false });
+      if (error) throw error;
+      setState({ status: "ready", trips: (data ?? []) as TripRow[] });
+    } catch (e) {
+      setState({ status: "error", message: friendlyError(e) });
+    }
+  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
     (async () => {
-      const user = await currentUser();
-      if (!user) return void (!cancelled && setTrips([]));
-      const { data } = await getSupabase()
-        .from("trips")
-        .select("id,name,origin,destination,start_date,end_date,status")
-        .order("start_date", { ascending: false });
-      if (!cancelled) setTrips((data ?? []) as TripRow[]);
-    })().catch(() => !cancelled && setTrips([]));
+      try {
+        const user = await currentUser();
+        if (!user) {
+          if (!cancelled) setState({ status: "ready", trips: [] });
+          return;
+        }
+        const { data, error } = await getSupabase()
+          .from("trips")
+          .select("id,name,origin,destination,start_date,end_date,status")
+          .order("start_date", { ascending: false });
+        if (error) throw error;
+        if (!cancelled) setState({ status: "ready", trips: (data ?? []) as TripRow[] });
+      } catch (e) {
+        if (!cancelled) setState({ status: "error", message: friendlyError(e) });
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (trips === null) return <Skeleton className="mt-8 h-20 rounded-xl" />;
+  if (state.status === "idle") return null;
+  if (state.status === "loading") return <Skeleton className="mt-8 h-20 rounded-xl" aria-label="Loading your trips" />;
+  if (state.status === "error") {
+    return (
+      <section className="mt-8 rounded-xl border border-destructive/30 bg-card p-4 text-sm" role="alert">
+        <p className="font-medium text-destructive">Couldn&apos;t load your trips</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{state.message}</p>
+        <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
+          <RefreshCw className="size-3.5" /> Try again
+        </Button>
+      </section>
+    );
+  }
+
+  const { trips } = state;
   if (trips.length === 0) return null;
 
   return (

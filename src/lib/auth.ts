@@ -1,6 +1,6 @@
 "use client";
 
-import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 
 let pending: Promise<User> | null = null;
@@ -8,19 +8,26 @@ let pending: Promise<User> | null = null;
 /**
  * Returns the signed-in user, signing in anonymously the first time.
  * No passwords: each browser gets its own guest identity, and the join code / link
- * is what gives access to a trip.
+ * is what gives access to a trip. Deduplicates concurrent calls and allows retry after failure.
  */
-export async function ensureSignedIn(): Promise<User> {
-  const supabase = getSupabase();
-  const { data } = await supabase.auth.getSession();
-  if (data.session?.user) return data.session.user;
+export function ensureSignedIn(supabase: SupabaseClient = getSupabase()): Promise<User> {
+  if (pending) return pending;
 
-  pending ??= supabase.auth.signInAnonymously().then(({ data, error }) => {
-    pending = null;
-    if (error || !data.user) throw error ?? new Error("Couldn't sign in. Please try again.");
-    return data.user;
+  const run = (async () => {
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (data.session?.user) return data.session.user;
+
+    const { data: anonData, error } = await supabase.auth.signInAnonymously();
+    if (error || !anonData.user) throw error ?? new Error("Couldn't sign in. Please try again.");
+    return anonData.user;
+  })();
+
+  const tracked = run.finally(() => {
+    if (pending === tracked) pending = null;
   });
-  return pending;
+  pending = tracked;
+  return tracked;
 }
 
 /** The current user if this browser already has a session, without creating one. */

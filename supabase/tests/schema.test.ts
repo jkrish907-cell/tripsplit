@@ -339,6 +339,135 @@ describe("expenses and the late-joiner rule", () => {
     ).rejects.toThrow(/not a member/);
     await expect(as("eve", () => q(`insert into public.expenses (trip_id, title, amount_paise, category, expense_date, paid_by, split_type) values ($1, 'x', 1, 'food', '2026-12-01', $2, 'equal')`, [tripId, member.aman]))).rejects.toThrow();
   });
+
+  it("enforces cross-trip integrity, tampered share rejection, and deletion authorisation", async () => {
+    // Create a second isolated trip by eve.
+    const otherTripId = (
+      await as("eve", () =>
+        one<{ id: string }>(
+          `select public.create_trip('Goa', 'Pune', 'Goa', '2026-12-10', '2026-12-12', 'Eve') as id`,
+        ),
+      )
+    ).id;
+    const otherMember = (await as("eve", () => one<{ id: string }>(`select public.my_member_id($1) as id`, [otherTripId]))).id;
+    const otherStop = (await as("eve", () => one<{ id: string }>(`select id from public.stops where trip_id = $1 limit 1`, [otherTripId]))).id;
+
+    // Cross-trip stop_id, payer, and participant references must be rejected.
+    await expect(
+      as("aman", () =>
+        q(
+          `select * from public.save_expense($1, 'Cross stop', 100, 'food', '2026-12-02', $2, 'equal', $3::jsonb, false, $4)`,
+          [tripId, member.aman, shares([["aman", 100]]), otherStop],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "23503" });
+
+    await expect(
+      as("aman", () =>
+        q(
+          `select * from public.save_expense($1, 'Cross payer', 100, 'food', '2026-12-02', $2, 'equal', $3::jsonb)`,
+          [tripId, otherMember, shares([["aman", 100]])],
+        ),
+      ),
+    ).rejects.toThrow(/not part of this trip/);
+
+    await expect(
+      as("aman", () =>
+        q(
+          `select * from public.save_expense($1, 'Cross sharer', 100, 'food', '2026-12-02', $2, 'equal', $3::jsonb)`,
+          [tripId, member.aman, JSON.stringify([{ member_id: otherMember, share_paise: 100 }])],
+        ),
+      ),
+    ).rejects.toThrow(/not part of this trip/);
+
+    // Invalid expense amounts, negative shares, duplicate members, and mismatched sums must fail.
+    await expect(
+      as("aman", () =>
+        saveExpense({ title: "Zero", amount: 0, date: "2026-12-02", paidBy: "aman", shares: shares([["aman", 0]]) }),
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+
+    await expect(
+      as("aman", () =>
+        saveExpense({
+          title: "Neg share",
+          amount: 100,
+          date: "2026-12-02",
+          paidBy: "aman",
+          shares: JSON.stringify([
+            { member_id: member.aman, share_paise: 150 },
+            { member_id: member.riya, share_paise: -50 },
+          ]),
+        }),
+      ),
+    ).rejects.toThrow(/zero or more/);
+
+    await expect(
+      as("aman", () =>
+        saveExpense({
+          title: "Dup share",
+          amount: 100,
+          date: "2026-12-02",
+          paidBy: "aman",
+          shares: JSON.stringify([
+            { member_id: member.aman, share_paise: 50 },
+            { member_id: member.aman, share_paise: 50 },
+          ]),
+        }),
+      ),
+    ).rejects.toThrow(/only appear once/);
+
+    await expect(
+      as("aman", () =>
+        saveExpense({ title: "Mismatch", amount: 200, date: "2026-12-02", paidBy: "aman", shares: shares([["aman", 100]]) }),
+      ),
+    ).rejects.toThrow(/Shares add up to/);
+
+    // Cross-trip settlements & outsider settlement reads/writes must be rejected.
+    await expect(
+      as("aman", () =>
+        q(
+          `insert into public.settlements (trip_id, from_member, to_member, amount_paise, created_by) values ($1, $2, $3, 100, $4)`,
+          [tripId, member.riya, otherMember, U.aman],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "23503" });
+
+    expect(await as("eve", () => q(`select * from public.settlements where trip_id = $1`, [tripId]))).toHaveLength(0);
+    await expect(
+      as("eve", () =>
+        q(
+          `insert into public.settlements (trip_id, from_member, to_member, amount_paise, created_by) values ($1, $2, $3, 100, $4)`,
+          [tripId, member.riya, member.aman, U.eve],
+        ),
+      ),
+    ).rejects.toThrow();
+
+    // Non-creator regular member (karan) cannot delete riya's expense or settlement, while creator (riya) or admin (aman) can.
+    const riyaExp = await as("riya", () =>
+      saveExpense({ title: "Riya snack", amount: 500, date: "2026-12-03", paidBy: "riya", shares: shares([["riya", 500]]) }),
+    );
+    const karanDelExp = await as("karan", () =>
+      q(`delete from public.expenses where id = $1 returning id`, [riyaExp.id]),
+    );
+    expect(karanDelExp).toHaveLength(0);
+
+    const riyaPay = await as("riya", () =>
+      one<{ id: string }>(
+        `insert into public.settlements (trip_id, from_member, to_member, amount_paise, created_by) values ($1, $2, $3, 500, $4) returning id`,
+        [tripId, member.riya, member.aman, U.riya],
+      ),
+    );
+    const karanDelPay = await as("karan", () =>
+      q(`delete from public.settlements where id = $1 returning id`, [riyaPay.id]),
+    );
+    expect(karanDelPay).toHaveLength(0);
+
+    // Clean up test rows via legitimate permissions (creator deletes payment, admin deletes expense & otherTrip).
+    expect(await as("riya", () => q(`delete from public.settlements where id = $1 returning id`, [riyaPay.id]))).toHaveLength(1);
+    expect(await as("aman", () => q(`delete from public.expenses where id = $1 returning id`, [riyaExp.id]))).toHaveLength(1);
+    await as("eve", () => q(`delete from public.trips where id = $1`, [otherTripId]));
+  });
 });
 
 describe("closing the trip", () => {
