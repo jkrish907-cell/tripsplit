@@ -267,11 +267,13 @@ src/
       map-utils.ts               Haversine distance, mode styling, stop expense aggregation
     simulator/scenarios.ts       Browser-local what-if scenario storage & fingerprinting
     dates.ts                     Trip-time-zone date helpers
+    auth.test.ts                 Retryable & deduplicated anonymous sign-in tests
     realtime.ts                  Live updates (signs in before subscribing so RLS applies)
     demo.ts                      One-tap demo trip builder (with route coordinates)
 supabase/
   migrations/                    SQL to paste into Supabase (in order)
   tests/schema.test.ts           Runs the migrations in PGlite as different users with RLS on
+  tests/acceptance.test.ts       SPEC §9 Rajasthan & §5 edge-case/concurrency acceptance tests
 ```
 
 ---
@@ -282,8 +284,9 @@ supabase/
 npm test
 ```
 
-**133 tests** across 16 files:
-- **Money logic & simulator:** equal / exact / weighted splits, largest-remainder rounding (thousands of random cases), late joiners and early leavers, balances, settlement (circular debts, at most n − 1 payments, 500 random trips that must settle to zero), the full SPEC §9 scenario, CSV/UPI helpers, pure `simulate()` what-if projections, and `localStorage` scenario helpers.
+**152 tests** across 20 files:
+- **Money logic & simulator:** equal / exact / weighted splits, largest-remainder rounding (thousands of random cases), late joiners and early leavers, balances (`balances.test.ts` with overflow/validation checks), analytics (`analytics.test.ts`), settlement (circular debts, at most n − 1 payments, 500 random trips that must settle to zero), the full SPEC §9 scenario, OWASP-sanitized CSV/UPI helpers, pure `simulate()` what-if projections, and `localStorage` scenario helpers.
+- **Auth & state:** `auth.test.ts` (concurrent sign-in deduplication and retry after transient failure).
 - **Optimal settlement:**
   - the greedy counterexample (4 payments, where greedy needed 5) and the zero-sum groups it finds
   - empty, all-zero, exact-match, circular and uneven-circular balances
@@ -295,12 +298,15 @@ npm test
   - payments already recorded
   - **500 reproducible random groups** checked against an independent exhaustive (backtracking) solver: optimal in 500/500, with fewer payments than the old greedy in 39
   - 200 random groups of 9–16 people that must settle to exactly zero
-  - a performance benchmark (4 → 100 people, plus repeated What-if recalculations)
-- **Database (PGlite):** runs the real migrations and acts as Aman, Riya, Karan, Neha and an outsider with Row Level Security on. It checks:
+  - a performance benchmark (4 → 100 people, repeated What-if recalculations, and `CompareSim` scenario batching)
+- **Database & End-to-End Acceptance (PGlite):** runs the real migrations and acts as Aman, Riya, Karan, Neha and an outsider with Row Level Security on (`schema.test.ts` & `acceptance.test.ts`). It checks:
+  - the full SPEC §9 Rajasthan workflow (route + train/car/bus modes + ₹9,000 hotel + Day 2 dinner + Day 3 Ajmer insert + Day 4 Neha join + ₹1,200 scooter + trip closure + exact settlement checked against the exhaustive reference solver)
+  - all 9 SPEC §5 edge cases including admin overrides, early departures, exact splits, multi-client concurrent expense creation, versioned conflict rejection (`40001`), and concurrent stop-insertion (`23505`) recovery
   - creating and joining trips
   - the late-joiner rule enforced in the database
   - edit conflicts, conditional stop coordinate persistence (`lat is null`), and inserting stops at the same spot at the same moment
   - closed-trip read-only rules (including stop coordinate updates) and the last-admin guard
+  - cross-trip integrity, tampered share rejection, and creator/admin deletion rules
   - minimal table privileges, so outsiders see nothing
   - cascade deletes
 - **Dates, route ordering, geocoding & map utilities:** date/time-zone helpers, fractional stop positioning, Nominatim response parsing, coordinate validation, 1 req/sec rate limiting, caching, request deduplication, Haversine distances, and stop-expense aggregation.
